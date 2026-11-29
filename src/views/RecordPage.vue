@@ -139,11 +139,11 @@ const task = (w) => {
 <template>
   <div class="page record-page">
     <PageHeader
-      eyebrow="P09 · F09"
       title="练习记录与错题"
-      desc="回看练习，安排复习"
+      desc="回顾练习成绩，复习做错的题。"
       art="放大镜与复盘"
       art-src="page-illustrations/p09-review-notebook.png"
+      backdrop="blossoms"
     />
     <nav class="subnav">
       <button @click="router.push({ name: 'bank' })">题库</button>
@@ -192,7 +192,7 @@ const task = (w) => {
         <button v-if="hasFilter" @click="clearFilters">清除筛选</button>
         <button v-else @click="router.push({ name: 'paper-create' })">去自测</button>
       </div>
-      <article v-for="p in filteredRecord" :key="id(p)" class="entry">
+      <article v-for="p in filteredRecord" :key="id(p)" class="entry study-bookmark">
         <h3>{{ p.paperName || `${course(p)}知识点自测` }}</h3>
         <p>{{ date(time(p)) }} / {{ p.questions?.length || 0 }} 题</p>
 
@@ -221,7 +221,7 @@ const task = (w) => {
         <button v-if="hasFilter" @click="clearFilters">清除筛选</button>
         <button v-else @click="router.push({ name: 'bank' })">去学习</button>
       </div>
-      <article v-for="w in filteredWrong" :key="w.questionId" class="entry">
+      <article v-for="w in filteredWrong" :key="w.questionId" class="entry study-bookmark">
         <h3>{{ w.title }}</h3>
         <p>{{ w.course }} / {{ w.knowledgePoint }}</p>
         <div class="actions">

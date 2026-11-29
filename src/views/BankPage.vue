@@ -8,6 +8,7 @@ import QuestionImages from '@/components/QuestionImages.vue'
 const qStore = useQuestionStore()
 const route = useRoute()
 const router = useRouter()
+const questionListRef = ref(null)
 
 // 题目详情弹窗
 const detailVisible = ref(false)
@@ -113,6 +114,11 @@ const totalPages = computed(() => {
   return Math.ceil(qStore.total / qStore.pageSize)
 })
 
+const goToPage = (page) => {
+  qStore.setPage(page)
+  questionListRef.value?.scrollIntoView({ block: 'start' })
+}
+
 // 重试加载
 const reload = () => {
   qStore.error = ''
@@ -139,11 +145,11 @@ const goCreatePaper = () => {
   <div class="bank-page">
     <!-- 页面标题 -->
     <PageHeader
-      eyebrow="P06 · F06"
       title="真题题库"
-      desc="按课程和知识点查找"
+      desc="按课程和知识点查找历年真题。"
       art="真题卡片"
       art-src="page-illustrations/p06-question-shelf.png"
+      backdrop="classroom"
     >
       <template #actions>
         <button class="btn primary" @click="goCreatePaper">按条件组卷</button>
@@ -250,8 +256,8 @@ const goCreatePaper = () => {
     </div>
 
     <!-- 题目列表 -->
-    <div v-else class="question-list">
-      <article v-for="row in qStore.pageData" :key="row.id" class="question-card">
+    <div v-else ref="questionListRef" class="question-list">
+      <article v-for="row in qStore.pageData" :key="row.id" class="question-card study-bookmark">
         <!-- 题干 -->
         <div class="question-title">
           <span class="type-label">{{ row.type }}题：</span>
@@ -286,7 +292,7 @@ const goCreatePaper = () => {
       <button
         class="page-btn"
         :disabled="qStore.page <= 1"
-        @click="qStore.setPage(qStore.page - 1)"
+        @click="goToPage(qStore.page - 1)"
       >
         上一页
       </button>
@@ -296,7 +302,7 @@ const goCreatePaper = () => {
       <button
         class="page-btn"
         :disabled="qStore.page >= totalPages"
-        @click="qStore.setPage(qStore.page + 1)"
+        @click="goToPage(qStore.page + 1)"
       >
         下一页
       </button>

@@ -15,11 +15,23 @@
   --c-border: #e7e1d6;
   --c-border-strong: #d5cdbf;
   --c-danger: #bb3025;
+  --c-banner: #e6eddb;
+  --c-banner-light: #f4f6ec;
+  --c-brush: #b6ca93;
+  --c-bookmark: #f6d9b7;
+  --c-bookmark-fold: #edb47f;
 
   /* 掌握程度三档 */
   --c-mastery-none: #f6d5ba;
   --c-mastery-familiar: #dde9b6;
   --c-mastery-skilled: #cbe6e0;
+
+  /* 专注热力图五档：无 → 多 */
+  --c-heat-0: #f3efe7;
+  --c-heat-1: #dcebd9;
+  --c-heat-2: #a9c99b;
+  --c-heat-3: #6f9a5c;
+  --c-heat-4: #3f6b32;
 
   /* 字体 */
   --font-sans: 'Noto Sans CJK SC', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei',

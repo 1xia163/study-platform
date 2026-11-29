@@ -1,17 +1,19 @@
 <script setup>
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 
 import BaseModal from '@/components/BaseModal.vue'
+import CourseSelect from '@/components/CourseSelect.vue'
 import PageHeader from '@/components/PageHeader.vue'
-import { COURSE_NAMES, isValidCourse, knowledgePointsOf } from '@/constants/courses'
 import { DEFAULT_MASTERY, MASTERY } from '@/constants/mastery'
+import { useCourseStore } from '@/stores/course'
 import { useNoteStore } from '@/stores/note'
 import { useTaskStore } from '@/stores/task'
 import { deletePhoto, getPhoto, putPhoto } from '@/utils/photoDb'
 
 const route = useRoute()
 const router = useRouter()
+const courseStore = useCourseStore()
 const noteStore = useNoteStore()
 const taskStore = useTaskStore()
 
@@ -30,7 +32,6 @@ const form = reactive({
 const errors = reactive({
   title: '',
   course: '',
-  knowledgePoint: '',
   content: '',
 })
 
@@ -50,7 +51,6 @@ const baseline = ref('')
 let bypassGuard = false
 let loadToken = 0
 
-const knowledgePoints = computed(() => knowledgePointsOf(form.course))
 const isDirty = computed(() => baseline.value !== '' && snapshot() !== baseline.value)
 
 function snapshot() {
@@ -123,10 +123,10 @@ function fillFromQuery() {
   const task = taskId ? taskStore.tasks.find((item) => item.taskId === taskId) : null
 
   const course = typeof query.course === 'string' ? query.course : (task?.course ?? '')
-  if (course && isValidCourse(course)) form.course = course
+  if (course && courseStore.isKnownCourse(course)) form.course = course
 
-  const point = typeof query.knowledgePoint === 'string' ? query.knowledgePoint : ''
-  if (form.course && knowledgePointsOf(form.course).includes(point)) form.knowledgePoint = point
+  const point = typeof query.knowledgePoint === 'string' ? query.knowledgePoint.trim() : ''
+  if (point) form.knowledgePoint = point
   else if (task?.knowledgePoint && form.course === task.course) form.knowledgePoint = task.knowledgePoint
 
   if (typeof query.title === 'string' && query.title.trim()) form.title = query.title.trim()
@@ -176,11 +176,7 @@ function validate() {
   clearErrors()
 
   if (!form.title.trim()) errors.title = '请输入笔记标题'
-  if (!isValidCourse(form.course)) errors.course = '请选择课程'
-
-  if (form.knowledgePoint && !knowledgePoints.value.includes(form.knowledgePoint)) {
-    errors.knowledgePoint = '知识点不属于当前课程'
-  }
+  if (!courseStore.isKnownCourse(form.course)) errors.course = '请选择课程'
 
   if (!form.content.trim() && photos.value.length === 0) {
     errors.content = '请填写正文，或至少添加一张照片'
@@ -318,9 +314,40 @@ onBeforeUnmount(() => {
   photos.value.forEach((photo) => revokeBlobUrl(photo.url))
 })
 
+const savedOpen = ref(false)
+const savedTitle = ref('')
+const savedTarget = ref(null)
+
+const savedPrimaryText = computed(() => {
+  const target = savedTarget.value
+  return target && typeof target === 'object' && target.name === 'note-list'
+    ? '返回列表'
+    : '继续前往'
+})
+
+async function showSaved(target) {
+  savedTitle.value = form.title.trim()
+  savedTarget.value = target
+  // 让「未保存提示」弹窗先完成关闭，否则它会清掉成功弹窗刚加上的 body 滚动锁
+  await nextTick()
+  savedOpen.value = true
+}
+
+function keepEditing() {
+  savedOpen.value = false
+}
+
+function goAfterSaved() {
+  savedOpen.value = false
+  bypassGuard = true
+  const target = savedTarget.value
+  savedTarget.value = null
+  router.push(target ?? { name: 'note-list' })
+}
+
 async function handleSave() {
   const ok = await save()
-  if (ok) router.push({ name: 'note-list' })
+  if (ok) showSaved({ name: 'note-list' })
 }
 
 const leaveOpen = ref(false)
@@ -352,22 +379,21 @@ async function saveAndLeave() {
     leaveOpen.value = false
     return
   }
-  bypassGuard = true
+  const target = pendingTarget.value ?? { name: 'note-list' }
   leaveOpen.value = false
-  const target = pendingTarget.value
   pendingTarget.value = null
-  router.push(target ?? { name: 'note-list' })
+  showSaved(target)
 }
 </script>
 
 <template>
   <div class="page page--narrow">
     <PageHeader
-      :eyebrow="isEdit ? 'P04 · F03 / F05 · 编辑' : 'P04 · F03 / F05 · 新建'"
       :title="isEdit ? '编辑笔记' : '新建笔记'"
-      desc="课程、知识点和掌握程度串联任务、笔记与自测；保存后才更新列表和首页。"
+      desc="记录知识点，整理照片和学习心得。"
       art="相片与图文笔记"
       art-src="/illustrations/p04-photo-notes.png"
+      backdrop="classroom"
     >
       <template #actions>
         <RouterLink class="btn btn--sm btn--ghost" :to="{ name: 'note-list' }">返回列表</RouterLink>
@@ -382,7 +408,7 @@ async function saveAndLeave() {
       </template>
     </PageHeader>
 
-    <form class="card note-form" novalidate @submit.prevent="handleSave">
+    <form class="card note-form study-bookmark" novalidate @submit.prevent="handleSave">
       <div class="field">
         <label class="field__label" for="note-title">标题<span class="req">*</span></label>
         <input
@@ -400,33 +426,25 @@ async function saveAndLeave() {
       <div class="note-form__row">
         <div class="field">
           <label class="field__label" for="note-course">课程<span class="req">*</span></label>
-          <select
+          <CourseSelect
             id="note-course"
             v-model="form.course"
-            class="select"
-            :class="{ 'select--invalid': errors.course }"
+            :invalid="Boolean(errors.course)"
             @change="onCourseChange"
-          >
-            <option value="">请选择课程</option>
-            <option v-for="name in COURSE_NAMES" :key="name" :value="name">{{ name }}</option>
-          </select>
+          />
           <p v-if="errors.course" class="field__error">{{ errors.course }}</p>
         </div>
 
         <div class="field">
           <label class="field__label" for="note-point">知识点</label>
-          <select
+          <input
             id="note-point"
             v-model="form.knowledgePoint"
-            class="select"
-            :class="{ 'select--invalid': errors.knowledgePoint }"
-            :disabled="!form.course"
-            @change="errors.knowledgePoint = ''"
-          >
-            <option value="">不指定</option>
-            <option v-for="point in knowledgePoints" :key="point" :value="point">{{ point }}</option>
-          </select>
-          <p v-if="errors.knowledgePoint" class="field__error">{{ errors.knowledgePoint }}</p>
+            class="input"
+            type="text"
+            maxlength="60"
+            placeholder="可选，直接输入，例如：二叉树遍历"
+          />
         </div>
       </div>
 
@@ -544,6 +562,40 @@ async function saveAndLeave() {
         </p>
       </div>
     </form>
+
+    <BaseModal
+      v-model="savedOpen"
+      title="保存成功"
+      desc="笔记已保存，列表和首页数据已同步更新。"
+      size="sm"
+      :close-on-overlay="false"
+    >
+      <div class="saved-hint">
+        <span class="saved-hint__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20">
+            <path
+              d="M5 13l4 4L19 7"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </span>
+        <div class="saved-hint__text">
+          <p class="saved-hint__title">{{ savedTitle || '未命名笔记' }}</p>
+          <p class="small muted">可以继续编辑当前笔记，或前往查看结果。</p>
+        </div>
+      </div>
+
+      <template #footer>
+        <button class="btn btn--sm btn--ghost" type="button" @click="keepEditing">继续编辑</button>
+        <button class="btn btn--sm btn--primary" type="button" @click="goAfterSaved">
+          {{ savedPrimaryText }}
+        </button>
+      </template>
+    </BaseModal>
 
     <BaseModal
       v-model="leaveOpen"
@@ -718,6 +770,30 @@ async function saveAndLeave() {
   width: 100%;
   max-height: 70vh;
   object-fit: contain;
+}
+
+.saved-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+}
+
+.saved-hint__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--c-green-soft);
+  color: var(--c-green);
+}
+
+.saved-hint__title {
+  font-weight: 600;
+  line-height: 1.5;
+  word-break: break-word;
 }
 
 @media (max-width: 767px) {

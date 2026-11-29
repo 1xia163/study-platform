@@ -263,11 +263,11 @@ const formatAnswer = (answer) => {
   <div class="page answer-page">
     <!-- 页面标题 -->
     <PageHeader
-      eyebrow="P08"
       title="作答与反馈"
-      desc="作答完成后提交，查看得分与逐题解析"
+      desc="完成试卷，查看得分与逐题解析。"
       art="安静书写作答"
       art-src="page-illustrations/p08-answer-desk.png"
+      backdrop="snow"
     />
 
     <section v-if="totalCount > 0" class="answer-layout">
@@ -373,7 +373,7 @@ const formatAnswer = (answer) => {
         </div>
 
         <!-- 当前题目 -->
-        <div v-if="currentQuestion" class="question-card">
+        <div v-if="currentQuestion" class="question-card study-bookmark">
           <div class="question-meta">
             <span class="question-index">第 {{ currentIndex + 1 }} 题</span>
 

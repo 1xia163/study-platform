@@ -15,9 +15,11 @@ const props = defineProps({
   eyebrow: { type: String, default: '' },
   art: { type: String, default: '' },
   artSrc: { type: String, default: '' },
+  backdrop: { type: String, default: 'grove' },
 })
 
 const artAlt = computed(() => props.art || props.title)
+const campusBackdrop = computed(() => `${baseUrl}illustrations/campus-${props.backdrop}.webp`)
 
 // A 线页面传绝对路径（/illustrations/...），B 线页面传相对路径（page-illustrations/...）。
 // 统一去掉开头的斜杠后拼上 BASE_URL，两种写法都能正确加载，子路径部署也不会失效。
@@ -30,10 +32,18 @@ const resolvedArtSrc = computed(() => {
 </script>
 
 <template>
-  <header class="page-header">
+  <header class="page-header" :class="{ 'study-banner': artSrc }">
+    <img
+      v-if="artSrc"
+      class="page-header__landscape"
+      :class="{ 'page-header__landscape--blossoms': backdrop === 'blossoms' }"
+      :src="campusBackdrop"
+      alt=""
+      decoding="async"
+    />
     <div class="page-header__text">
       <p v-if="eyebrow" class="page-header__eyebrow">{{ eyebrow }}</p>
-      <h1 class="page-header__title">{{ title }}</h1>
+      <h1 class="page-header__title" :class="{ 'study-heading': artSrc }">{{ title }}</h1>
       <p v-if="desc" class="page-header__desc">{{ desc }}</p>
       <div v-if="$slots.actions" class="page-header__actions">
         <slot name="actions" />
@@ -56,11 +66,33 @@ const resolvedArtSrc = computed(() => {
 
 <style scoped>
 .page-header {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--sp-4);
   margin-bottom: var(--sp-4);
+}
+
+.page-header__landscape {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: 76%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  object-position: center 60%;
+  opacity: 0.4;
+  filter: blur(1px);
+  transform: scaleX(-1);
+  mask-image: linear-gradient(90deg, transparent, black 24%, black 76%, transparent);
+  pointer-events: none;
+}
+
+.page-header__landscape--blossoms {
+  mask-image: linear-gradient(to left, transparent, black 24%);
 }
 
 .page-header__text {
@@ -133,20 +165,28 @@ const resolvedArtSrc = computed(() => {
 }
 
 @media (max-width: 767px) {
+  .page-header__landscape {
+    inset: auto 0 0;
+    width: 100%;
+    height: 65%;
+  }
+
   .page-header {
     flex-direction: column;
     gap: var(--sp-2);
     margin-bottom: var(--sp-3);
   }
   .page-header__art--image {
-    width: 100%;
     height: 115px;
   }
 
   .page-header__art {
     width: 100%;
-    height: 80px;
     order: 2;
+  }
+
+  .page-header__art:not(.page-header__art--image) {
+    height: 80px;
   }
 }
 </style>

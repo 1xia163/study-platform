@@ -7,10 +7,11 @@ import EmptyState from '@/components/EmptyState.vue'
 import NoteCard from '@/components/NoteCard.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SearchFilterBar from '@/components/SearchFilterBar.vue'
-import { COURSE_NAMES, isValidKnowledgePoint } from '@/constants/courses'
+import { useCourseStore } from '@/stores/course'
 import { useNoteStore } from '@/stores/note'
 import { useTaskStore } from '@/stores/task'
 
+const courseStore = useCourseStore()
 const noteStore = useNoteStore()
 const taskStore = useTaskStore()
 const route = useRoute()
@@ -105,9 +106,8 @@ function readQuery() {
   const point = typeof query.knowledgePoint === 'string' ? query.knowledgePoint : ''
   const taskId = typeof query.sourceTaskId === 'string' ? query.sourceTaskId : ''
 
-  sourceCourse.value = COURSE_NAMES.includes(course) ? course : ''
-  sourcePoint.value =
-    sourceCourse.value && isValidKnowledgePoint(sourceCourse.value, point) ? point : ''
+  sourceCourse.value = courseStore.isKnownCourse(course) ? course : ''
+  sourcePoint.value = sourceCourse.value && point ? point : ''
   sourceTaskId.value = taskId
 
   if (sourceCourse.value) courseFilter.value = sourceCourse.value
@@ -205,11 +205,11 @@ function handleReview(note) {
 <template>
   <div class="page">
     <PageHeader
-      eyebrow="P03 · F03"
       title="课程笔记"
-      desc="按课程和知识点找笔记，再决定继续编辑、复习或用真题检验理解。"
+      desc="按课程查找、整理和复习笔记。"
       art="书籍与课程笔记"
       art-src="/illustrations/p03-note-library.png"
+      backdrop="blossoms"
     >
       <template #actions>
         <RouterLink
@@ -257,7 +257,7 @@ function handleReview(note) {
       </div>
     </div>
 
-    <p class="note-summary card card--soft">
+    <p class="note-summary card card--soft study-bookmark">
       共 {{ noteStore.totalCount }} 条笔记，按更新时间{{ sortOrder === 'asc' ? '升序' : '倒序' }}排列<template
         v-if="visibleNotes.length !== noteStore.totalCount"
       >，当前筛选出 {{ visibleNotes.length }} 条</template
@@ -267,7 +267,7 @@ function handleReview(note) {
     <SearchFilterBar v-model:keyword="keyword" placeholder="搜索笔记标题" @reset="resetFilters">
       <select v-model="courseFilter" class="select filter-control" aria-label="按课程筛选笔记">
         <option value="all">全部课程</option>
-        <option v-for="name in COURSE_NAMES" :key="name" :value="name">{{ name }}</option>
+        <option v-for="name in courseStore.courseNames" :key="name" :value="name">{{ name }}</option>
       </select>
 
       <select v-model="tagFilter" class="select filter-control" aria-label="按标签筛选笔记">

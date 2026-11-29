@@ -2,9 +2,12 @@
 import { computed, reactive, ref, watch } from 'vue'
 
 import BaseModal from '@/components/BaseModal.vue'
-import { COURSE_NAMES, isValidCourse, isValidKnowledgePoint, knowledgePointsOf } from '@/constants/courses'
+import CourseSelect from '@/components/CourseSelect.vue'
 import { DEFAULT_PRIORITY, PRIORITIES, isValidPriority } from '@/constants/priority'
+import { useCourseStore } from '@/stores/course'
 import { isBeforeToday, isValidDateString, todayString } from '@/utils/date'
+
+const courseStore = useCourseStore()
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -28,14 +31,12 @@ const errors = reactive({
   course: '',
   deadline: '',
   priority: '',
-  knowledgePoint: '',
 })
 
 const saving = ref(false)
 
 const isEdit = computed(() => Boolean(props.task))
 const titleText = computed(() => (isEdit.value ? '编辑任务' : '新建任务'))
-const knowledgePoints = computed(() => knowledgePointsOf(form.course))
 const originalDeadline = computed(() => (props.task ? props.task.deadline : ''))
 
 const open = computed({
@@ -65,11 +66,9 @@ function fillForm() {
 
   const preset = props.preset ?? {}
   form.title = preset.title ?? ''
-  form.course = isValidCourse(preset.course) ? preset.course : ''
+  form.course = courseStore.isKnownCourse(preset.course) ? preset.course : ''
   form.knowledgePoint =
-    form.course && isValidKnowledgePoint(form.course, preset.knowledgePoint)
-      ? preset.knowledgePoint
-      : ''
+    typeof preset.knowledgePoint === 'string' ? preset.knowledgePoint.trim() : ''
   form.deadline = isValidDateString(preset.deadline) ? preset.deadline : todayString()
   form.priority = isValidPriority(preset.priority) ? preset.priority : DEFAULT_PRIORITY
   form.description = preset.description ?? ''
@@ -92,7 +91,7 @@ function validate() {
   clearErrors()
 
   if (!form.title.trim()) errors.title = '请输入任务标题'
-  if (!isValidCourse(form.course)) errors.course = '请选择课程'
+  if (!courseStore.isKnownCourse(form.course)) errors.course = '请选择课程'
 
   if (!form.deadline) {
     errors.deadline = '请选择截止日期'
@@ -105,9 +104,6 @@ function validate() {
   }
 
   if (!isValidPriority(form.priority)) errors.priority = '请选择优先级'
-  if (form.knowledgePoint && !isValidKnowledgePoint(form.course, form.knowledgePoint)) {
-    errors.knowledgePoint = '知识点不属于当前课程'
-  }
 
   return !Object.values(errors).some(Boolean)
 }
@@ -150,16 +146,12 @@ async function handleSubmit() {
 
       <div class="field">
         <label class="field__label" for="task-course">课程<span class="req">*</span></label>
-        <select
+        <CourseSelect
           id="task-course"
           v-model="form.course"
-          class="select"
-          :class="{ 'select--invalid': errors.course }"
+          :invalid="Boolean(errors.course)"
           @change="onCourseChange"
-        >
-          <option value="">请选择课程</option>
-          <option v-for="name in COURSE_NAMES" :key="name" :value="name">{{ name }}</option>
-        </select>
+        />
         <p v-if="errors.course" class="field__error">{{ errors.course }}</p>
       </div>
 
@@ -194,19 +186,14 @@ async function handleSubmit() {
 
       <div class="field">
         <label class="field__label" for="task-knowledge-point">知识点</label>
-        <select
+        <input
           id="task-knowledge-point"
           v-model="form.knowledgePoint"
-          class="select"
-          :disabled="!form.course"
-          @change="errors.knowledgePoint = ''"
-        >
-          <option value="">不指定</option>
-          <option v-for="point in knowledgePoints" :key="point" :value="point">
-            {{ point }}
-          </option>
-        </select>
-        <p v-if="errors.knowledgePoint" class="field__error">{{ errors.knowledgePoint }}</p>
+          class="input"
+          type="text"
+          maxlength="60"
+          placeholder="可选，直接输入，例如：二叉树遍历"
+        />
       </div>
 
       <div class="field task-form__full">

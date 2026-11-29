@@ -1,0 +1,52 @@
+.study-kitten {
+  flex: none;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.study-banner {
+  padding: clamp(var(--sp-2), 2.2vw, var(--sp-4));
+  border: 1px solid var(--c-green-soft);
+  border-radius: var(--r-card);
+  background: linear-gradient(115deg, var(--c-banner-light), var(--c-banner));
+  box-shadow: var(--shadow-card);
+}
+
+.study-heading {
+  align-self: flex-start;
+  color: var(--c-green);
+}
+
+.study-heading::after {
+  display: block;
+  width: min(90%, 12rem);
+  height: 0.28em;
+  margin-top: -0.04em;
+  border-bottom: 0.13em solid var(--c-brush);
+  border-radius: 0 0 58% 45%;
+  content: '';
+  pointer-events: none;
+}
+
+.study-bookmark {
+  position: relative;
+  box-shadow: var(--shadow-card);
+}
+
+.study-bookmark::after {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: var(--sp-2);
+  width: 12px;
+  height: 17px;
+  background: linear-gradient(145deg, var(--c-bookmark-fold) 35%, var(--c-bookmark) 36%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+  content: '';
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .study-bookmark::after {
+    display: none;
+  }
+}

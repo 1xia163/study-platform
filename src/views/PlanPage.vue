@@ -8,7 +8,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import SearchFilterBar from '@/components/SearchFilterBar.vue'
 import TaskCard from '@/components/TaskCard.vue'
 import TaskForm from '@/components/TaskForm.vue'
-import { isValidCourse, isValidKnowledgePoint } from '@/constants/courses'
+import { isValidCourse } from '@/constants/courses'
 import { useTaskStore } from '@/stores/task'
 import { compareDateString, formatMonthDay, isBeforeToday, isOverdue, isValidDateString, todayString } from '@/utils/date'
 
@@ -106,10 +106,8 @@ function readQuery() {
   const course = typeof query.course === 'string' ? query.course : ''
   if (course && isValidCourse(course)) preset.course = course
 
-  const point = typeof query.knowledgePoint === 'string' ? query.knowledgePoint : ''
-  if (preset.course && point && isValidKnowledgePoint(preset.course, point)) {
-    preset.knowledgePoint = point
-  }
+  const point = typeof query.knowledgePoint === 'string' ? query.knowledgePoint.trim() : ''
+  if (preset.course && point) preset.knowledgePoint = point
 
   const deadline = typeof query.deadline === 'string' ? query.deadline : ''
   if (deadline && isValidDateString(deadline)) preset.deadline = deadline
@@ -236,9 +234,8 @@ function goLinkNote(task) {
 <template>
   <div class="page">
     <PageHeader
-      eyebrow="P02 · F02"
       title="学习计划与待办"
-      desc="同一份任务通过搜索、状态筛选和日期排序展示，新建与编辑使用同一表单。"
+      desc="安排学习任务，跟踪完成进度。"
       art="任务日历与清单"
       art-src="/illustrations/p02-plan-calendar.png"
     >
@@ -256,7 +253,7 @@ function goLinkNote(task) {
       </button>
     </div>
 
-    <p class="plan-summary card card--soft">
+    <p class="plan-summary card card--soft study-bookmark">
       共 {{ taskStore.totalCount }} 条任务，未完成 {{ pendingCount }} 条，已完成
       {{ taskStore.completedCount }} 条，已逾期 {{ taskStore.overdueTasks.length }} 条。
     </p>

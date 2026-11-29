@@ -300,9 +300,8 @@ onMounted(() => {
   <div class="paper-page">
     <!-- 页面标题 -->
     <PageHeader
-      eyebrow="P07 · F07"
       title="规则组卷"
-      desc="先确认筛选条件与各题型数量，生成后计算本次试卷的实际总分。"
+      desc="选定范围和题量，生成自测试卷。"
       art="paperArrange"
       art-src="page-illustrations/p07-paper-arrange.png"
     />
@@ -420,7 +419,7 @@ onMounted(() => {
       <!-- 右侧：统计摘要 -->
       <aside class="paper-sidebar">
         <!-- 组卷摘要 -->
-        <div class="summary-card">
+        <div class="summary-card study-bookmark">
           <h3>组卷摘要</h3>
 
           <p>

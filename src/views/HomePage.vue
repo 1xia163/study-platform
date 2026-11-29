@@ -3,7 +3,6 @@ import { computed, onMounted, ref } from 'vue'
 
 import EmptyState from '@/components/EmptyState.vue'
 import MasteryTag from '@/components/MasteryTag.vue'
-import PageHeader from '@/components/PageHeader.vue'
 import { useFocusStore } from '@/stores/focus'
 import { useNoteStore } from '@/stores/note'
 import { useTaskStore } from '@/stores/task'
@@ -42,6 +41,9 @@ const reviewNotes = computed(() =>
 )
 
 const todayLabel = computed(() => `${formatMonthDay(today)} · ${weekdayLabel()}`)
+const pendingCount = computed(() => todayTasks.value.length + overdueTasks.value.length)
+const heroArtSrc = `${import.meta.env.BASE_URL}illustrations/p01-home-campus-panorama.jpg`
+const kittenSrc = `${import.meta.env.BASE_URL}illustrations/kitten-reading.webp`
 
 let loadTimer = null
 function load() {
@@ -72,21 +74,30 @@ function reviewTaskLink(note) {
 
 <template>
   <div class="page">
-    <PageHeader
-      eyebrow="P01 · F01 / F05"
-      title="学习首页"
-      desc="承接今日行动与学习复盘，主要入口始终是计划、笔记和专注。"
-      art="学习校园"
-      art-src="/illustrations/p01-home-campus.png"
-    >
-      <template #actions>
-        <RouterLink class="btn btn--primary btn--sm" :to="{ name: 'plan', query: { action: 'new' } }">
-          新建任务
-        </RouterLink>
-      </template>
-    </PageHeader>
-
-    <p class="home-today small muted">今天是 {{ todayLabel }}</p>
+    <section class="home-hero study-banner">
+      <div class="home-hero__text">
+        <div class="home-hero__date">
+          <p class="small muted">今天是 {{ todayLabel }}</p>
+          <img class="study-kitten" :src="kittenSrc" alt="" width="56" height="48" />
+        </div>
+        <h1 class="home-hero__title study-heading">我的<span>学习校园</span></h1>
+        <p class="home-hero__intro muted">查看今日任务和近期学习进度。</p>
+        <div class="home-hero__meta">
+          <p>
+            今日待办 <strong>{{ pendingCount }}</strong> 项
+            <template v-if="overdueTasks.length">· 逾期 {{ overdueTasks.length }} 项</template>
+          </p>
+          <p>本周专注 <strong>{{ weeklyFocusMinutes }}</strong> 分钟 · 已完成 {{ progressPercent }}%</p>
+        </div>
+        <div class="home-hero__actions">
+          <RouterLink class="btn btn--primary" :to="{ name: 'focus' }">继续学习</RouterLink>
+          <RouterLink class="btn btn--ghost" :to="{ name: 'plan' }">查看计划</RouterLink>
+        </div>
+      </div>
+      <div class="home-hero__art" aria-hidden="true">
+        <img :src="heroArtSrc" alt="" />
+      </div>
+    </section>
 
     <div v-if="loadState === 'loading'" class="stack" aria-busy="true" aria-label="首页数据加载中">
       <div v-for="n in 3" :key="n" class="card skeleton-card">
@@ -105,128 +116,95 @@ function reviewTaskLink(note) {
     </EmptyState>
 
     <template v-else>
-      <section class="grid-cards home-stats">
-        <div class="card card--soft home-stat">
-          <p class="home-stat__label small">任务完成进度</p>
-          <p class="home-stat__value">{{ completedCount }} / {{ totalCount }}</p>
-          <div
-            class="home-progress"
-            role="progressbar"
-            :aria-valuenow="progressPercent"
-            aria-valuemin="0"
-            aria-valuemax="100"
+      <div class="home-board">
+        <section class="card home-board__col">
+          <div class="home-board__head">
+            <h2 class="section-title">今日任务</h2>
+            <RouterLink class="btn btn--sm btn--ghost" :to="{ name: 'plan' }">查看全部</RouterLink>
+          </div>
+          <EmptyState
+            v-if="!hasPendingTasks"
+            variant="empty"
+            compact
+            title="今天没有待办任务"
+            desc="可以新建一个任务，或者去专注学习一会儿。"
           >
-            <span :style="{ width: progressPercent + '%' }" />
-          </div>
-          <p class="small muted">已完成 {{ progressPercent }}%</p>
-        </div>
-
-        <div class="card card--soft home-stat">
-          <p class="home-stat__label small">本周专注时长</p>
-          <p class="home-stat__value">{{ weeklyFocusMinutes }}<span class="home-stat__unit">分钟</span></p>
-          <p class="small muted">本周一至今，按已完成的学习时段累计。</p>
-        </div>
-      </section>
-
-      <section class="card home-section">
-        <div class="home-section__head">
-          <h2 class="section-title">今日待办</h2>
-          <RouterLink class="btn btn--sm btn--ghost" :to="{ name: 'plan' }">去计划页</RouterLink>
-        </div>
-
-        <EmptyState
-          v-if="!hasPendingTasks"
-          variant="empty"
-          compact
-          title="今天没有待办任务"
-          desc="可以新建一个任务，或者去专注学习一会儿。"
-        >
-          <RouterLink
-            class="btn btn--sm btn--primary"
-            :to="{ name: 'plan', query: { action: 'new' } }"
-          >
-            新建任务
-          </RouterLink>
-        </EmptyState>
-
-        <template v-else>
-          <div v-if="overdueTasks.length" class="home-sub">
-            <p class="home-sub__title small">已逾期 {{ overdueTasks.length }} 条</p>
-            <ul class="home-list">
-              <li v-for="task in overdueTasks" :key="task.taskId" class="home-list__item">
-                <span class="home-list__title">{{ task.title }}</span>
-                <span class="small muted">{{ task.course }} · 截止 {{ formatMonthDay(task.deadline) }}</span>
-              </li>
-            </ul>
-          </div>
-
-          <div v-if="todayTasks.length" class="home-sub">
-            <p class="home-sub__title small">待完成 {{ todayTasks.length }} 条</p>
-            <ul class="home-list">
-              <li v-for="task in todayTasks" :key="task.taskId" class="home-list__item">
-                <span class="home-list__title">{{ task.title }}</span>
-                <span class="small muted">{{ task.course }} · 截止 {{ formatMonthDay(task.deadline) }}</span>
-              </li>
-            </ul>
-          </div>
-        </template>
-      </section>
-
-      <section class="card home-section">
-        <div class="home-section__head">
-          <h2 class="section-title">最近笔记</h2>
-          <RouterLink class="btn btn--sm btn--ghost" :to="{ name: 'note-list' }">查看全部</RouterLink>
-        </div>
-
-        <EmptyState
-          v-if="!recentNotes.length"
-          variant="empty"
-          compact
-          title="还没有笔记"
-          desc="学到的知识点可以随手记下来。"
-        >
-          <RouterLink class="btn btn--sm btn--primary" :to="{ name: 'note-new' }">新建笔记</RouterLink>
-        </EmptyState>
-
-        <ul v-else class="home-list">
-          <li v-for="note in recentNotes" :key="note.noteId" class="home-list__item">
-            <RouterLink class="home-list__title" :to="{ name: 'note-edit', params: { id: note.noteId } }">
-              {{ note.title }}
+            <RouterLink class="btn btn--sm btn--primary" :to="{ name: 'plan', query: { action: 'new' } }">
+              新建任务
             </RouterLink>
-            <MasteryTag :value="note.mastery" />
-          </li>
-        </ul>
-      </section>
+          </EmptyState>
+          <template v-else>
+            <div v-if="overdueTasks.length" class="home-sub">
+              <p class="home-sub__title small">已逾期 {{ overdueTasks.length }} 条</p>
+              <ul class="home-list">
+                <li v-for="task in overdueTasks" :key="task.taskId" class="home-list__item">
+                  <span class="home-list__title">{{ task.title }}</span>
+                  <span class="small muted">{{ task.course }} · 截止 {{ formatMonthDay(task.deadline) }}</span>
+                </li>
+              </ul>
+            </div>
+            <div v-if="todayTasks.length" class="home-sub">
+              <p class="home-sub__title small">待完成 {{ todayTasks.length }} 条</p>
+              <ul class="home-list">
+                <li v-for="task in todayTasks" :key="task.taskId" class="home-list__item">
+                  <span class="home-list__title">{{ task.title }}</span>
+                  <span class="small muted">{{ task.course }} · 截止 {{ formatMonthDay(task.deadline) }}</span>
+                </li>
+              </ul>
+            </div>
+          </template>
+        </section>
 
-      <section class="card home-section">
-        <div class="home-section__head">
-          <h2 class="section-title">待复盘知识点</h2>
-          <span class="small muted">掌握程度为「未掌握」的笔记</span>
-        </div>
+        <section class="card home-board__col">
+          <div class="home-board__head">
+            <h2 class="section-title">最近笔记</h2>
+            <RouterLink class="btn btn--sm btn--ghost" :to="{ name: 'note-list' }">查看全部</RouterLink>
+          </div>
+          <EmptyState
+            v-if="!recentNotes.length"
+            variant="empty"
+            compact
+            title="还没有笔记"
+            desc="学到的知识点可以随手记下来。"
+          >
+            <RouterLink class="btn btn--sm btn--primary" :to="{ name: 'note-new' }">新建笔记</RouterLink>
+          </EmptyState>
+          <ul v-else class="home-list">
+            <li v-for="note in recentNotes" :key="note.noteId" class="home-list__item">
+              <RouterLink class="home-list__title" :to="{ name: 'note-edit', params: { id: note.noteId } }">
+                {{ note.title }}
+              </RouterLink>
+              <MasteryTag :value="note.mastery" />
+            </li>
+          </ul>
+        </section>
 
-        <p v-if="!reviewNotes.length" class="small muted">暂时没有需要复盘的知识点。</p>
-
-        <ul v-else class="home-list">
-          <li v-for="note in reviewNotes" :key="note.noteId" class="home-list__item">
-            <span class="home-list__title">
-              {{ note.title }}
-              <span class="small muted">
-                · {{ note.course }}<template v-if="note.knowledgePoint"> · {{ note.knowledgePoint }}</template>
+        <section class="card home-board__col">
+          <div class="home-board__head">
+            <h2 class="section-title">学习复盘</h2>
+            <span class="small muted">未掌握</span>
+          </div>
+          <p v-if="!reviewNotes.length" class="small muted">暂时没有需要复盘的知识点。</p>
+          <ul v-else class="home-list">
+            <li v-for="note in reviewNotes" :key="note.noteId" class="home-list__item">
+              <span class="home-list__title">
+                {{ note.title }}
+                <span class="small muted">
+                  · {{ note.course }}<template v-if="note.knowledgePoint"> · {{ note.knowledgePoint }}</template>
+                </span>
               </span>
-            </span>
-            <RouterLink class="btn btn--sm btn--ghost" :to="reviewTaskLink(note)">加入复习任务</RouterLink>
-          </li>
-        </ul>
-      </section>
+              <RouterLink class="btn btn--sm btn--ghost" :to="reviewTaskLink(note)">加入复习任务</RouterLink>
+            </li>
+          </ul>
+        </section>
+      </div>
 
-      <section class="card home-section">
+      <section class="card home-section study-bookmark">
         <div class="home-section__head">
           <h2 class="section-title">最近专注</h2>
           <RouterLink class="btn btn--sm btn--ghost" :to="{ name: 'focus' }">去专注</RouterLink>
         </div>
-
         <p v-if="!recentSessions.length" class="small muted">还没有专注记录。</p>
-
         <ul v-else class="home-list">
           <li v-for="session in recentSessions" :key="session.sessionId" class="home-list__item">
             <span class="home-list__title">{{ session.course || '独立专注' }}</span>
@@ -241,48 +219,98 @@ function reviewTaskLink(note) {
 </template>
 
 <style scoped>
-.home-today {
+.home-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+  padding: clamp(var(--sp-2), 2.2vw, var(--sp-4));
+}
+
+.home-hero__text {
+  flex: 0 0 38%;
+  min-width: 0;
+}
+
+.home-hero__date {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
   margin-bottom: var(--sp-2);
 }
 
-.home-stats {
+.home-hero__title {
+  font-size: var(--fs-hero);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   margin-bottom: var(--sp-3);
 }
 
-.home-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.home-stat__label {
-  color: var(--c-green);
-}
-
-.home-stat__value {
-  font-size: var(--fs-title);
-  font-weight: 500;
-  line-height: 1.1;
-}
-
-.home-stat__unit {
-  margin-left: 4px;
-  font-size: var(--fs-sub);
-  font-weight: 400;
-}
-
-.home-progress {
-  height: 8px;
-  overflow: hidden;
-  border-radius: var(--r-tag);
-  background: rgba(255, 255, 255, 0.7);
-}
-
-.home-progress span {
+.home-hero__title span {
   display: block;
-  height: 100%;
-  background: var(--c-green);
-  transition: width 0.3s ease;
+}
+
+.home-hero__intro {
+  margin-bottom: var(--sp-2);
+}
+
+.home-hero__meta {
+  color: var(--c-text-muted);
+}
+
+.home-hero__meta p + p {
+  margin-top: 4px;
+}
+
+.home-hero__meta strong {
+  color: var(--c-text);
+  font-weight: 500;
+}
+
+.home-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+
+.home-hero__art {
+  flex: 1 1 58%;
+  min-width: 0;
+}
+
+.home-hero__art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-card);
+}
+
+.home-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+  align-items: start;
+  padding: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  border-radius: var(--r-card);
+  background: var(--c-green-soft);
+}
+
+.home-board__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1);
+  margin-bottom: var(--sp-2);
+}
+
+.home-board__col .home-list__item {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 
 .home-section {
@@ -368,6 +396,27 @@ function reviewTaskLink(note) {
 @media (prefers-reduced-motion: reduce) {
   .skeleton-line {
     animation: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .home-board {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 767px) {
+  .home-hero {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-2);
+  }
+
+  .home-hero__text,
+  .home-hero__art {
+    flex: 1 1 auto;
+    width: 100%;
   }
 }
 </style>

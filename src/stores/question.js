@@ -20,7 +20,7 @@ export const useQuestionStore = defineStore('question', {
 
     // 分页
     page: 1,
-    pageSize: 2,
+    pageSize: 10,
     total: 0,
     pageData: [],
 
