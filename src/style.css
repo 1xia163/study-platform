@@ -376,12 +376,3 @@ svg {
     height: 80px;
   }
 }
-
-:deep(.el-button--primary) {
-  background-color: var(--c-accent) !important;
-  border-color: var(--c-accent) !important;
-}
-:deep(.el-button--primary:hover) {
-  background-color: var(--c-accent-dark) !important;
-  border-color: var(--c-accent-dark) !important;
-}

@@ -50,6 +50,7 @@ const handleError = (path) => {
           class="question-image"
           loading="lazy"
           @click="openPreview(img)"
+          @error="handleError(img)"
         />
 
         <span class="image-tip">点击图片查看大图</span>

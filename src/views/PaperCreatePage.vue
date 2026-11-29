@@ -232,8 +232,6 @@ const handleGenerate = () => {
     score: 0,
   }
 
-  console.log('P07生成的试卷：', qStore.currentPaper)
-
   // 跳转到 P08 作答页面
   router
     .push({
