@@ -8,6 +8,7 @@ import { computed } from 'vue'
  * art 传文字占位；artSrc 传图片路径（如 /illustrations/p02-plan-calendar.png），
  * 两者都不传时保持原样，只有标题和操作区。
  */
+const baseUrl = import.meta.env.BASE_URL
 const props = defineProps({
   title: { type: String, required: true },
   desc: { type: String, default: '' },
@@ -17,6 +18,15 @@ const props = defineProps({
 })
 
 const artAlt = computed(() => props.art || props.title)
+
+// A 线页面传绝对路径（/illustrations/...），B 线页面传相对路径（page-illustrations/...）。
+// 统一去掉开头的斜杠后拼上 BASE_URL，两种写法都能正确加载，子路径部署也不会失效。
+const resolvedArtSrc = computed(() => {
+  if (!props.artSrc) return ''
+  const src = props.artSrc
+  if (/^(https?:|data:|\/\/)/i.test(src)) return src
+  return baseUrl + src.replace(/^\/+/, '')
+})
 </script>
 
 <template>
@@ -30,9 +40,14 @@ const artAlt = computed(() => props.art || props.title)
       </div>
     </div>
 
-    <div v-if="artSrc || art || $slots.art" class="page-header__art" aria-hidden="true">
+    <div
+      v-if="artSrc || art || $slots.art"
+      class="page-header__art"
+      :class="{ 'page-header__art--image': artSrc }"
+      aria-hidden="true"
+    >
       <slot name="art">
-        <img v-if="artSrc" class="page-header__art-image" :src="artSrc" :alt="artAlt" />
+        <img v-if="artSrc" class="page-header__art-image" :src="resolvedArtSrc" :alt="artAlt" />
         <span v-else class="page-header__art-mark">{{ art }}</span>
       </slot>
     </div>
@@ -90,6 +105,19 @@ const artAlt = computed(() => props.art || props.title)
   background: var(--c-green-soft);
 }
 
+.page-header__art--image {
+  width: 300px;
+  height: 185px;
+  background: transparent;
+}
+
+.page-header__art-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+
 .page-header__art-mark {
   padding: 0 var(--sp-2);
   font-size: var(--fs-sub);
@@ -109,6 +137,10 @@ const artAlt = computed(() => props.art || props.title)
     flex-direction: column;
     gap: var(--sp-2);
     margin-bottom: var(--sp-3);
+  }
+  .page-header__art--image {
+    width: 100%;
+    height: 115px;
   }
 
   .page-header__art {
