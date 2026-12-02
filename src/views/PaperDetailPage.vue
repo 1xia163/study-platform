@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import BaseModal from '@/components/BaseModal.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { useQuestionStore } from '@/stores/question'
 import QuestionImages from '@/components/QuestionImages.vue'
@@ -22,6 +23,9 @@ const submittedPaper = ref(null)
 const reviewScoreInput = ref('')
 const reviewComment = ref('')
 const reviewError = ref('')
+const leaveOpen = ref(false)
+const submitOpen = ref(false)
+let resolveLeave
 
 // 当前题目
 const currentQuestion = computed(() => {
@@ -172,19 +176,36 @@ const collectAnswers = () => {
 }
 
 // 保存未交卷试卷的作答和题号
-watch(
-  [answers, subjectiveAnswers, currentIndex],
-  () => {
-    const paper = qStore.currentPaper
-    if (!isSubmitted.value && paper && String(paper.id) === String(paperId.value)) {
-      qStore.$patch(() => {
-        paper.userAnswer = collectAnswers()
-        paper.currentIndex = currentIndex.value
-      })
-    }
-  },
-  { deep: true }
-)
+const saveDraft = () => {
+  const paper = qStore.currentPaper
+  if (isSubmitted.value || !paper || String(paper.id) !== String(paperId.value)) return
+
+  qStore.$patch(() => {
+    paper.userAnswer = collectAnswers()
+    paper.currentIndex = currentIndex.value
+  })
+}
+
+watch([answers, subjectiveAnswers, currentIndex], saveDraft, { deep: true })
+
+onBeforeRouteLeave(() => {
+  const paper = qStore.currentPaper
+  if (isSubmitted.value || !paper || String(paper.id) !== String(paperId.value)) return true
+
+  resolveLeave?.(false)
+  submitOpen.value = false
+  leaveOpen.value = true
+  return new Promise((resolve) => {
+    resolveLeave = resolve
+  })
+})
+
+const finishLeave = (leave) => {
+  if (leave) saveDraft()
+  leaveOpen.value = false
+  resolveLeave?.(leave)
+  resolveLeave = undefined
+}
 
 // 多选题始终以数组形式保存
 const toggleMultiple = (letter, checked) => {
@@ -222,7 +243,8 @@ const handleSubmit = () => {
     alert('试卷不存在，请重新组卷')
     return
   }
-  paper.userAnswer = collectAnswers()
+  submitOpen.value = false
+  saveDraft()
   const record = qStore.submitPaper()
   if (!record) return
 
@@ -573,7 +595,7 @@ const formatAnswer = (answer) => {
               上一题
             </button>
 
-            <button v-if="!isSubmitted" class="action-btn primary" @click="handleSubmit">
+            <button v-if="!isSubmitted" class="action-btn primary" @click="submitOpen = true">
               提交作答
             </button>
 
@@ -654,6 +676,33 @@ const formatAnswer = (answer) => {
       <p>请返回组卷页面，重新生成试卷。</p>
       <button class="action-btn primary" @click="backCreate">返回组卷</button>
     </section>
+    <BaseModal
+      :model-value="leaveOpen"
+      title="试卷还未交卷"
+      desc="保存后可在组卷页继续作答。"
+      size="sm"
+      @update:model-value="finishLeave(false)"
+    >
+      <template #footer>
+        <button class="action-btn secondary" type="button" @click="finishLeave(false)">
+          继续作答
+        </button>
+        <button class="action-btn primary" type="button" @click="finishLeave(true)">
+          保存进度后离开
+        </button>
+      </template>
+    </BaseModal>
+
+    <BaseModal v-model="submitOpen" title="确认交卷" size="sm">
+      <p v-if="unansweredCount">还有 {{ unansweredCount }} 道题未作答，确定交卷吗？</p>
+      <p v-else>所有题目已作答，确定交卷吗？</p>
+      <template #footer>
+        <button class="action-btn secondary" type="button" @click="submitOpen = false">
+          继续作答
+        </button>
+        <button class="action-btn primary" type="button" @click="handleSubmit">确认交卷</button>
+      </template>
+    </BaseModal>
   </div>
 </template>
 
@@ -996,6 +1045,8 @@ const formatAnswer = (answer) => {
 }
 
 .option-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
   line-height: 1.5;
 }
 
@@ -1285,6 +1336,7 @@ const formatAnswer = (answer) => {
   .answer-layout {
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 14px;
     margin-top: 15px;
   }
